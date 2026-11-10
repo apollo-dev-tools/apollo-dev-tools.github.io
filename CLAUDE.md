@@ -9,7 +9,9 @@ This repository is the no-build organization-root GitHub Pages site for Apollo T
 - `palette/apollo.json` and `palette/apollo-light.json` must remain byte-for-byte identical to the parent canonical palettes.
 - `scripts/generate.py` owns `index.html` and every `previews/*.svg` file.
 - Run the generator after changing site content or preview data. Never hand-edit generated files.
-- Keep the 13 permanent `app-<slug>` compatibility anchors, nested dark/light anchors, and exactly 26 matching SVGs. Existing `previews/<slug>.svg` files remain the stable dark URLs; light companions use `previews/<slug>-light.svg`.
+- Keep the 13 listed `app-<slug>` compatibility anchors and their nested dark/light anchors in `index.html`; only apps with `listed=True` in `scripts/generate.py` appear there.
+- Publish exactly 34 preview SVGs, a dark and light pair for every app in `APPS` (listed or not), because external READMEs embed them. Existing `previews/<slug>.svg` files remain the stable dark URLs; light companions use `previews/<slug>-light.svg`.
+- `palette/SOURCE.json` is a byte-for-byte copy of the canonical palette pin; `scripts/check.py` reads the expected palette hashes from it.
 - Every visual presented as an app interface must remain visibly labeled `SIMULATED PREVIEW`.
 
 ## Design constraints

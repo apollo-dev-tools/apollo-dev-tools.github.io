@@ -82,6 +82,10 @@ class PaletteContractTests(unittest.TestCase):
 
 EXPECTED_APPS = [
     ("sonicterm", "SonicTerm", "terminal"),
+    ("wezterm", "WezTerm", "terminal"),
+    ("iterm2", "iTerm2", "terminal"),
+    ("apple-terminal", "Apple Terminal", "terminal"),
+    ("alacritty", "Alacritty", "terminal"),
     ("windows-terminal", "Windows Terminal", "terminal"),
     ("firefox", "Firefox", "browser"),
     ("vscode", "VS Code", "editor"),
@@ -96,29 +100,96 @@ EXPECTED_APPS = [
     ("eza", "eza", "utility"),
 ]
 EXPECTED_SLUGS = [slug for slug, _, _ in EXPECTED_APPS]
+UNLISTED_SLUGS = ["wezterm", "iterm2", "apple-terminal", "alacritty"]
+LISTED_APPS = [app for app in EXPECTED_APPS if app[0] not in UNLISTED_SLUGS]
+LISTED_SLUGS = [slug for slug, _, _ in LISTED_APPS]
+
+
+def load_generate_module(name: str):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / "generate.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return module
+
+
+def load_check_module():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("site_check", ROOT / "scripts" / "check.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return module
 
 
 class GeneratedSiteTests(unittest.TestCase):
-    def test_generated_site_has_exact_permanent_app_inventory(self) -> None:
-        html = (ROOT / "index.html").read_text(encoding="utf-8")
-        legacy_ids = [f'id="app-{slug}"' for slug in EXPECTED_SLUGS]
-        self.assertEqual(sum(html.count(app_id) for app_id in legacy_ids), 13)
-        self.assertFalse(any(
-            f'id="app-{slug}"' not in html for slug in EXPECTED_SLUGS
-        ))
+    def test_previews_for_all_apps(self) -> None:
         expected_previews = sorted(
             name
             for slug in EXPECTED_SLUGS
             for name in (f"{slug}.svg", f"{slug}-light.svg")
         )
+        self.assertEqual(len(expected_previews), 34)
+        for slug in UNLISTED_SLUGS:
+            self.assertIn(f"{slug}.svg", expected_previews)
+            self.assertIn(f"{slug}-light.svg", expected_previews)
         self.assertEqual(
             sorted(path.name for path in (ROOT / "previews").glob("*.svg")),
             expected_previews,
         )
+        module = load_generate_module("site_generate_inventory")
+        self.assertEqual(list(module.SLUGS), EXPECTED_SLUGS)
+        self.assertEqual(
+            [app.slug for app in module.APPS if not app.listed], UNLISTED_SLUGS
+        )
+
+    def test_index_lists_only_listed_apps(self) -> None:
+        html = (ROOT / "index.html").read_text(encoding="utf-8")
+        self.assertEqual(len(LISTED_APPS), 13)
+        legacy_ids = [f'id="app-{slug}"' for slug in LISTED_SLUGS]
+        self.assertEqual(sum(html.count(app_id) for app_id in legacy_ids), len(LISTED_APPS))
+        self.assertEqual(html.count('<section class="app-port"'), len(LISTED_APPS))
+        for slug in LISTED_SLUGS:
+            repo = f"https://github.com/apollo-theme/{slug}-apollo-theme"
+            section = html.split(f'id="app-{slug}"', 1)[1].split("</section>", 1)[0]
+            self.assertIn(f'href="{repo}"', section)
+            self.assertIn(f'href="{repo}#readme"', section)
+            self.assertIn(f'href="{repo}/releases/latest"', section)
+        for slug in UNLISTED_SLUGS:
+            self.assertNotIn(f'id="app-{slug}', html)
+            self.assertNotIn(f"previews/{slug}", html)
+            self.assertNotIn(f"{slug}-apollo-theme", html)
+        self.assertIn(f"PORT 01 / {len(LISTED_APPS)} ·", html)
+        self.assertIn(f"PORT {len(LISTED_APPS):02d} / {len(LISTED_APPS)} ·", html)
+        self.assertNotIn(f"/ {len(EXPECTED_APPS)} ·", html)
+        self.assertIn(f">{len(LISTED_APPS)} ports</a>", html)
+        self.assertIn(f"{len(LISTED_APPS)} PERMANENT TARGETS / {2 * len(LISTED_APPS)} VIEWS", html)
+
+    def test_hash_reads_source_pin(self) -> None:
+        import tempfile
+        check = load_check_module()
+        source = json.loads((ROOT / "palette" / "SOURCE.json").read_text(encoding="utf-8"))
+        self.assertEqual(
+            source["sha256"],
+            {
+                "apollo.json": EXPECTED_SHA256,
+                "apollo-light.json": EXPECTED_LIGHT_SHA256,
+            },
+        )
+        check.check_palette(ROOT / "palette" / "SOURCE.json")
+        with tempfile.TemporaryDirectory() as directory:
+            wrong = dict(source, sha256=dict(source["sha256"], **{"apollo.json": "0" * 64}))
+            pin = Path(directory) / "SOURCE.json"
+            pin.write_text(json.dumps(wrong), encoding="utf-8")
+            with self.assertRaisesRegex(AssertionError, "apollo.json hash mismatch"):
+                check.check_palette(pin)
 
     def test_each_app_exposes_visible_apollo_dark_and_light_appearances(self) -> None:
         html = (ROOT / "index.html").read_text(encoding="utf-8")
-        for slug, name, _ in EXPECTED_APPS:
+        for slug, name, _ in LISTED_APPS:
             self.assertIn(f'id="app-{slug}-dark"', html)
             self.assertIn(f'id="app-{slug}-light"', html)
             self.assertIn(f'src="previews/{slug}.svg"', html)
@@ -131,16 +202,16 @@ class GeneratedSiteTests(unittest.TestCase):
             html.count(
                 "SIMULATED PREVIEW · illustrative Apollo Dark interface, not an application screenshot."
             ),
-            13,
+            len(LISTED_APPS),
         )
         self.assertEqual(
             html.count(
                 "SIMULATED PREVIEW · illustrative Apollo Light interface, not an application screenshot."
             ),
-            13,
+            len(LISTED_APPS),
         )
-        self.assertEqual(html.count(">Apollo Dark</span>"), 13)
-        self.assertEqual(html.count(">Apollo Light</span>"), 13)
+        self.assertEqual(html.count(">Apollo Dark</span>"), len(LISTED_APPS))
+        self.assertEqual(html.count(">Apollo Light</span>"), len(LISTED_APPS))
         self.assertIn("Apollo Dark and Apollo Light", html)
 
     def test_previews_are_safe_social_graphics_with_varied_layouts(self) -> None:
@@ -195,7 +266,34 @@ class GeneratedSiteTests(unittest.TestCase):
                 ("apollo main", "apollo-light main"),
                 ("$ python3 scripts/check.py", "$ python3 scripts/check.py"),
                 ("palette ........ exact", "palette ........ exact"),
-                ("previews ....... 13 / 13", "previews ....... 13 / 13"),
+                ("previews ....... 17 / 17", "previews ....... 17 / 17"),
+                ("$ _", "$ _"),
+            ),
+            "wezterm": (
+                ("$ wezterm cli list", "$ wezterm cli list"),
+                ("WIN TAB PANE TITLE", "WIN TAB PANE TITLE"),
+                ("0   0   0    theme", "0   0   0    theme"),
+                (
+                    "return { color_scheme = 'Apollo' }",
+                    "return { color_scheme = 'Apollo Light' }",
+                ),
+            ),
+            "iterm2": (
+                ("$ git status --short", "$ git status --short"),
+                (" M assets/site.css", " M assets/site.css"),
+                ("?? previews/", "?? previews/"),
+                ("Profile: Apollo", "Profile: Apollo Light"),
+            ),
+            "apple-terminal": (
+                ("Last login: Thu 20:14", "Last login: Thu 20:14"),
+                ("apollo@flight-deck % sw_vers", "apollo@flight-deck % sw_vers"),
+                ("ProductName: macOS", "ProductName: macOS"),
+                ("BuildVersion: APOLLO", "BuildVersion: APOLLO"),
+            ),
+            "alacritty": (
+                ("$ hyperfine scripts/check.py", "$ hyperfine scripts/check.py"),
+                ("Time (mean ± σ): 84.2 ms", "Time (mean ± σ): 84.2 ms"),
+                ("Range: 81.8 … 89.1 ms", "Range: 81.8 … 89.1 ms"),
                 ("$ _", "$ _"),
             ),
             "windows-terminal": (
@@ -258,7 +356,7 @@ class GeneratedSiteTests(unittest.TestCase):
             "rmux": (
                 ("● apollo-site", "● apollo-site"),
                 ("3 panes · 1 active", "3 panes · 1 active"),
-                ("26 previews verified", "26 previews verified"),
+                ("34 previews verified", "34 previews verified"),
                 (
                     "Dark + Light viewport pass complete",
                     "Dark + Light viewport pass complete",
@@ -320,6 +418,7 @@ class GeneratedSiteTests(unittest.TestCase):
             "Get-ApolloPort",
             "struct ApolloTheme",
             "apollo-theme.github.io",
+            "apollo@flight-deck",
             "PS C:\\apollo>",
             "● apollo-site",
         ):
@@ -328,22 +427,25 @@ class GeneratedSiteTests(unittest.TestCase):
 
     def test_dark_compatibility_surfaces_keep_stable_names_and_native_identity(self) -> None:
         html = (ROOT / "index.html").read_text(encoding="utf-8")
-        for slug in EXPECTED_SLUGS:
+        for slug in LISTED_SLUGS:
             self.assertIn(f'id="app-{slug}"', html)
             self.assertIn(f'id="app-{slug}-dark"', html)
             self.assertIn(f'id="app-{slug}-light"', html)
             self.assertIn(f'src="previews/{slug}.svg"', html)
+        for slug in EXPECTED_SLUGS:
             self.assertTrue((ROOT / "previews" / f"{slug}.svg").is_file())
 
         dark_palette = json.loads((ROOT / "palette" / "apollo.json").read_text())
         dark_colors = dark_palette["colors"]
-        sonicterm = (ROOT / "previews" / "sonicterm.svg").read_text()
+        wezterm = (ROOT / "previews" / "wezterm.svg").read_text()
         vim = (ROOT / "previews" / "vim.svg").read_text()
         firefox = (ROOT / "previews" / "firefox.svg").read_text()
-        self.assertIn(f'.canvas{{fill:{dark_colors["background"]}}}', sonicterm)
-        self.assertIn(f'.body{{fill:{dark_colors["foreground"]};', sonicterm)
+        self.assertIn(f'.canvas{{fill:{dark_colors["background"]}}}', wezterm)
+        self.assertIn(f'.body{{fill:{dark_colors["foreground"]};', wezterm)
+        self.assertIn("color_scheme = &#x27;Apollo&#x27;", wezterm)
         self.assertIn("g:colors_name = &#x27;apollo&#x27;", vim)
         self.assertIn(">Apollo Theme</text>", firefox)
+        self.assertNotIn("color_scheme = &#x27;Apollo Dark&#x27;", wezterm)
         self.assertNotIn("g:colors_name = &#x27;apollo-dark&#x27;", vim)
         self.assertNotIn(">Apollo Dark Theme</text>", firefox)
 
@@ -384,11 +486,11 @@ class GeneratedSiteTests(unittest.TestCase):
             self.assertNotIn("one night palette", svg)
         for filename in ("rmux.svg", "rmux-light.svg"):
             svg = (ROOT / "previews" / filename).read_text()
-            self.assertIn("26 previews verified", svg)
+            self.assertIn("34 previews verified", svg)
             self.assertIn("Dark + Light viewport pass complete", svg)
             self.assertNotIn("Viewport pass pending", svg)
             self.assertNotIn("17 previews verified", svg)
-            self.assertNotIn("34 previews verified", svg)
+            self.assertNotIn("26 previews verified", svg)
 
     def test_preview_styles_use_canonical_palette_roles(self) -> None:
         import importlib.util
@@ -442,7 +544,7 @@ class GeneratedSiteTests(unittest.TestCase):
 
     def test_site_contains_required_content_links_and_accessibility_hooks(self) -> None:
         html = (ROOT / "index.html").read_text(encoding="utf-8")
-        for slug in EXPECTED_SLUGS:
+        for slug in LISTED_SLUGS:
             repo = f"https://github.com/apollo-theme/{slug}-apollo-theme"
             self.assertIn(f'href="{repo}"', html)
             self.assertIn(f'href="{repo}#readme"', html)
@@ -551,7 +653,7 @@ class RepositoryContractTests(unittest.TestCase):
     def test_required_repository_files_and_pinned_ci_exist(self) -> None:
         required = (
             ".nojekyll", "LICENSE", "CLAUDE.md", "README.md", "index.html",
-            "assets/site.css", "palette/apollo.json", "palette/apollo-light.json", "scripts/generate.py",
+            "assets/site.css", "palette/apollo.json", "palette/apollo-light.json", "palette/SOURCE.json", "scripts/generate.py",
             "scripts/check.py", ".github/workflows/pages.yml",
         )
         for relative in required:
@@ -567,6 +669,18 @@ class RepositoryContractTests(unittest.TestCase):
         ):
             self.assertIn(sha, workflow)
         self.assertNotRegex(workflow, r"uses: [^\n]+@v\d")
+
+    def test_contributor_docs_state_listed_ports_and_all_previews(self) -> None:
+        listed = len(LISTED_APPS)
+        previews = 2 * len(EXPECTED_APPS)
+        claude = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn(f"Keep the {listed} listed `app-<slug>` compatibility anchors", claude)
+        self.assertIn(f"exactly {previews} preview SVGs", claude)
+        self.assertIn(f"across {listed} permanent application ports", readme)
+        self.assertIn(f"exactly {previews} app-specific", readme)
+        for text in (claude, readme):
+            self.assertNotIn(f"exactly {2 * listed} ", text)
 
     def test_generation_check_mode_detects_no_drift(self) -> None:
         import subprocess

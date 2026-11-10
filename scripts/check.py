@@ -14,12 +14,14 @@ from pathlib import Path
 from urllib.parse import unquote_to_bytes, urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED_HASHES = {
-    "apollo.json": "550f8c36cf4ef6ac99551541d1fe9554f77d563fa1e7c129a6a82583321d61ef",
-    "apollo-light.json": "b0dbdeb719ed1931c424e9590562689325ecac1609e2fed6406ec5c4d3dc5763",
-}
+SOURCE_PIN = ROOT / "palette" / "SOURCE.json"
+PALETTE_FILES = ("apollo.json", "apollo-light.json")
 EXPECTED_APPS = (
     ("sonicterm", "SonicTerm", "terminal"),
+    ("wezterm", "WezTerm", "terminal"),
+    ("iterm2", "iTerm2", "terminal"),
+    ("apple-terminal", "Apple Terminal", "terminal"),
+    ("alacritty", "Alacritty", "terminal"),
     ("windows-terminal", "Windows Terminal", "terminal"),
     ("firefox", "Firefox", "browser"),
     ("vscode", "VS Code", "editor"),
@@ -34,7 +36,10 @@ EXPECTED_APPS = (
     ("eza", "eza", "utility"),
 )
 EXPECTED_SLUGS = tuple(slug for slug, _, _ in EXPECTED_APPS)
-STALE_COPY = ("one night palette", "Viewport pass pending", "17 previews verified", "34 previews verified")
+UNLISTED_SLUGS = ("wezterm", "iterm2", "apple-terminal", "alacritty")
+LISTED_APPS = tuple(app for app in EXPECTED_APPS if app[0] not in UNLISTED_SLUGS)
+LISTED_SLUGS = tuple(slug for slug, _, _ in LISTED_APPS)
+STALE_COPY = ("one night palette", "Viewport pass pending", "17 previews verified", "26 previews verified")
 
 
 class SiteParser(HTMLParser):
@@ -72,12 +77,19 @@ def contrast(first: str, second: str) -> float:
 def load_palettes() -> dict[str, dict]:
     return {
         filename: json.loads((ROOT / "palette" / filename).read_text(encoding="utf-8"))
-        for filename in EXPECTED_HASHES
+        for filename in PALETTE_FILES
     }
 
 
-def check_palette() -> None:
-    for filename, expected_hash in EXPECTED_HASHES.items():
+def expected_hashes(source: Path = SOURCE_PIN) -> dict[str, str]:
+    pinned = json.loads(source.read_text(encoding="utf-8"))["sha256"]
+    if sorted(pinned) != sorted(PALETTE_FILES):
+        fail(f"{source.name} must pin exactly {', '.join(PALETTE_FILES)}")
+    return pinned
+
+
+def check_palette(source: Path = SOURCE_PIN) -> None:
+    for filename, expected_hash in expected_hashes(source).items():
         raw = (ROOT / "palette" / filename).read_bytes()
         digest = hashlib.sha256(raw).hexdigest()
         if digest != expected_hash:
@@ -131,7 +143,7 @@ def check_html() -> None:
     app_ids = [value for value in parser.ids if value.startswith("app-")]
     expected_ids = [
         app_id
-        for slug in EXPECTED_SLUGS
+        for slug in LISTED_SLUGS
         for app_id in (f"app-{slug}", f"app-{slug}-dark", f"app-{slug}-light")
     ]
     if app_ids != expected_ids:
@@ -150,32 +162,43 @@ def check_html() -> None:
             fail(f"broken fragment: {link}")
     expected_previews = [
         (f"previews/{slug}.svg", f"Simulated {name} interface using Apollo Dark colors")
-        for slug, name, _ in EXPECTED_APPS
+        for slug, name, _ in LISTED_APPS
     ]
     expected_lights = [
         (f"previews/{slug}-light.svg", f"Simulated {name} interface using Apollo Light colors")
-        for slug, name, _ in EXPECTED_APPS
+        for slug, name, _ in LISTED_APPS
     ]
     expected_images = [item for pair in zip(expected_previews, expected_lights, strict=True) for item in pair]
-    if len(parser.images) != 26:
-        fail(f"expected 26 preview images, found {len(parser.images)}")
+    if len(parser.images) != 2 * len(LISTED_APPS):
+        fail(f"expected {2 * len(LISTED_APPS)} preview images, found {len(parser.images)}")
     for (source, alt), image in zip(expected_images, parser.images, strict=True):
         if image.get("alt") != alt or image.get("width") != "1200" or image.get("height") != "630":
             fail(f"preview lacks appearance-specific alt or exact dimensions: {image}")
         found = str(image.get("src", ""))
         if found != source:
             fail(f"preview source order differs: expected {source}, got {found}")
-    for slug, name, _ in EXPECTED_APPS:
+    for slug, name, _ in LISTED_APPS:
         for appearance in ("Dark", "Light"):
             label = f'aria-label="Link to {name} Apollo {appearance} appearance"'
             if label not in text:
                 fail(f"missing appearance-specific preview label: {label}")
-    if text.count(">Apollo Dark</span>") != 13 or text.count(">Apollo Light</span>") != 13:
-        fail("expected exactly 13 visible Apollo Dark and 13 Apollo Light labels")
-    if text.count("SIMULATED PREVIEW · illustrative Apollo Dark interface, not an application screenshot.") != 13:
-        fail("expected exactly 13 Apollo Dark descriptive captions")
-    if text.count("SIMULATED PREVIEW · illustrative Apollo Light interface, not an application screenshot.") != 13:
-        fail("expected exactly 13 Apollo Light descriptive captions")
+    listed = len(LISTED_APPS)
+    if text.count('<section class="app-port"') != listed:
+        fail(f"expected exactly {listed} listed ports")
+    for slug in LISTED_SLUGS:
+        repo = f"https://github.com/apollo-theme/{slug}-apollo-theme"
+        for href in (repo, f"{repo}#readme", f"{repo}/releases/latest"):
+            if href not in parser.links:
+                fail(f"listed port lacks repository link: {href}")
+    for slug in UNLISTED_SLUGS:
+        if f"app-{slug}" in text or f"previews/{slug}" in text or f"{slug}-apollo-theme" in text:
+            fail(f"unlisted app appears in index.html: {slug}")
+    if text.count(">Apollo Dark</span>") != listed or text.count(">Apollo Light</span>") != listed:
+        fail(f"expected exactly {listed} visible Apollo Dark and {listed} Apollo Light labels")
+    if text.count("SIMULATED PREVIEW · illustrative Apollo Dark interface, not an application screenshot.") != listed:
+        fail(f"expected exactly {listed} Apollo Dark descriptive captions")
+    if text.count("SIMULATED PREVIEW · illustrative Apollo Light interface, not an application screenshot.") != listed:
+        fail(f"expected exactly {listed} Apollo Light descriptive captions")
     required_public_copy = (
         "<title>Apollo Dark + Apollo Light</title>",
         'content="Apollo Dark and Apollo Light ',
@@ -215,7 +238,7 @@ def check_svgs() -> None:
         for name in (f"{slug}.svg", f"{slug}-light.svg")
     )
     if [path.name for path in files] != expected_names:
-        fail("preview SVG set differs from the exact 26-file app inventory")
+        fail(f"preview SVG set differs from the exact {2 * len(EXPECTED_APPS)}-file app inventory")
     palettes = load_palettes()
     layouts: set[str] = set()
     for path in files:
@@ -280,20 +303,24 @@ def check_svgs() -> None:
         "Get-ApolloPort",
         "struct ApolloTheme",
         "apollo-theme.github.io",
+        "apollo@flight-deck",
         "PS C:\\apollo>",
         "● apollo-site",
     ):
         if preserved not in light_text:
             fail(f"light previews lost neutral identifier: {preserved}")
+    wezterm = (ROOT / "previews" / "wezterm.svg").read_text(encoding="utf-8")
     vim = (ROOT / "previews" / "vim.svg").read_text(encoding="utf-8")
     firefox = (ROOT / "previews" / "firefox.svg").read_text(encoding="utf-8")
+    if "color_scheme = &#x27;Apollo&#x27;" not in wezterm:
+        fail("dark WezTerm preview lost native Apollo identity")
     if "g:colors_name = &#x27;apollo&#x27;" not in vim:
         fail("dark Vim preview lost native apollo identity")
     if ">Apollo Theme</text>" not in firefox:
         fail("dark Firefox preview lost official Apollo Theme identity")
     if len(layouts) < 8:
         fail(f"previews need at least 8 meaningful layouts, found {len(layouts)}")
-    print(f"svg: 26 safe simulations across {len(layouts)} layouts with exact variant styles")
+    print(f"svg: {len(files)} safe simulations across {len(layouts)} layouts with exact variant styles")
 
 
 def check_readme() -> None:

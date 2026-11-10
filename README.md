@@ -17,7 +17,8 @@ This is a no-build static site. Browsers receive committed HTML, CSS, JSON, and 
 - `scripts/check.py` — complete local and CI acceptance check
 - `tests/test_site.py` — executable repository contracts
 - `assets/site.css` — responsive, accessible presentation that follows the OS appearance
-- `previews/` — exactly 26 app-specific, social-preview-sized SVG simulations: stable dark URLs plus `-light.svg` companions
+- `palette/SOURCE.json` — byte copy of the canonical palette pin whose sha256 values `scripts/check.py` enforces
+- `previews/` — exactly 34 app-specific, social-preview-sized SVG simulations (every app, including the four not listed on the page): stable dark URLs plus `-light.svg` companions
 
 ## Develop
 
