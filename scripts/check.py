@@ -36,9 +36,9 @@ EXPECTED_APPS = (
     ("eza", "eza", "utility"),
 )
 EXPECTED_SLUGS = tuple(slug for slug, _, _ in EXPECTED_APPS)
-UNLISTED_SLUGS = ("wezterm", "iterm2", "apple-terminal", "alacritty")
-LISTED_APPS = tuple(app for app in EXPECTED_APPS if app[0] not in UNLISTED_SLUGS)
-LISTED_SLUGS = tuple(slug for slug, _, _ in LISTED_APPS)
+MONOREPO = "https://github.com/apollo-theme/apollo-theme"
+ALLOWED_REPOSITORIES = frozenset({"apollo-theme", "apollo-theme.github.io", "apollo-palette"})
+ORG_REPOSITORY_PATTERN = re.compile(r"(?:github\.com|raw\.githubusercontent\.com)/apollo-theme/([\w.-]+)")
 STALE_COPY = ("one night palette", "Viewport pass pending", "17 previews verified", "26 previews verified")
 
 
@@ -143,7 +143,7 @@ def check_html() -> None:
     app_ids = [value for value in parser.ids if value.startswith("app-")]
     expected_ids = [
         app_id
-        for slug in LISTED_SLUGS
+        for slug in EXPECTED_SLUGS
         for app_id in (f"app-{slug}", f"app-{slug}-dark", f"app-{slug}-light")
     ]
     if app_ids != expected_ids:
@@ -162,37 +162,37 @@ def check_html() -> None:
             fail(f"broken fragment: {link}")
     expected_previews = [
         (f"previews/{slug}.svg", f"Simulated {name} interface using Apollo Dark colors")
-        for slug, name, _ in LISTED_APPS
+        for slug, name, _ in EXPECTED_APPS
     ]
     expected_lights = [
         (f"previews/{slug}-light.svg", f"Simulated {name} interface using Apollo Light colors")
-        for slug, name, _ in LISTED_APPS
+        for slug, name, _ in EXPECTED_APPS
     ]
     expected_images = [item for pair in zip(expected_previews, expected_lights, strict=True) for item in pair]
-    if len(parser.images) != 2 * len(LISTED_APPS):
-        fail(f"expected {2 * len(LISTED_APPS)} preview images, found {len(parser.images)}")
+    if len(parser.images) != 2 * len(EXPECTED_APPS):
+        fail(f"expected {2 * len(EXPECTED_APPS)} preview images, found {len(parser.images)}")
     for (source, alt), image in zip(expected_images, parser.images, strict=True):
         if image.get("alt") != alt or image.get("width") != "1200" or image.get("height") != "630":
             fail(f"preview lacks appearance-specific alt or exact dimensions: {image}")
         found = str(image.get("src", ""))
         if found != source:
             fail(f"preview source order differs: expected {source}, got {found}")
-    for slug, name, _ in LISTED_APPS:
+    for slug, name, _ in EXPECTED_APPS:
         for appearance in ("Dark", "Light"):
             label = f'aria-label="Link to {name} Apollo {appearance} appearance"'
             if label not in text:
                 fail(f"missing appearance-specific preview label: {label}")
-    listed = len(LISTED_APPS)
+    listed = len(EXPECTED_APPS)
     if text.count('<section class="app-port"') != listed:
-        fail(f"expected exactly {listed} listed ports")
-    for slug in LISTED_SLUGS:
-        repo = f"https://github.com/apollo-theme/{slug}-apollo-theme"
-        for href in (repo, f"{repo}#readme", f"{repo}/releases/latest"):
+        fail(f"expected exactly {listed} ports")
+    for slug in EXPECTED_SLUGS:
+        for href in (
+            f"{MONOREPO}/tree/main/{slug}",
+            f"{MONOREPO}/blob/main/{slug}/README.md",
+            f"{MONOREPO}/releases?q={slug}-v",
+        ):
             if href not in parser.links:
-                fail(f"listed port lacks repository link: {href}")
-    for slug in UNLISTED_SLUGS:
-        if f"app-{slug}" in text or f"previews/{slug}" in text or f"{slug}-apollo-theme" in text:
-            fail(f"unlisted app appears in index.html: {slug}")
+                fail(f"port lacks monorepo link: {href}")
     if text.count(">Apollo Dark</span>") != listed or text.count(">Apollo Light</span>") != listed:
         fail(f"expected exactly {listed} visible Apollo Dark and {listed} Apollo Light labels")
     if text.count("SIMULATED PREVIEW · illustrative Apollo Dark interface, not an application screenshot.") != listed:
@@ -340,6 +340,19 @@ def check_readme() -> None:
     print("readme: paired appearances, compatibility, and direct ports link verified")
 
 
+def check_repository_links() -> None:
+    scanned = [
+        ROOT / "index.html", ROOT / "README.md", ROOT / "CLAUDE.md",
+        *sorted((ROOT / "previews").glob("*.svg")),
+        *sorted((ROOT / "scripts").glob("*.py")),
+    ]
+    for path in scanned:
+        for name in ORG_REPOSITORY_PATTERN.findall(path.read_text(encoding="utf-8")):
+            if name.rstrip(".") not in ALLOWED_REPOSITORIES:
+                fail(f"link to deleted repository {name} in {path.relative_to(ROOT)}")
+    print(f"links: {len(scanned)} files reference only {sorted(ALLOWED_REPOSITORIES)}")
+
+
 def check_generated() -> None:
     result = subprocess.run([sys.executable, str(ROOT / "scripts" / "generate.py"), "--check"], cwd=ROOT)
     if result.returncode:
@@ -355,7 +368,7 @@ def run_tests() -> None:
 
 
 def main() -> int:
-    checks = (check_palette, check_html, check_svgs, check_readme, check_generated, run_tests)
+    checks = (check_palette, check_html, check_svgs, check_readme, check_repository_links, check_generated, run_tests)
     try:
         for check in checks:
             check()
