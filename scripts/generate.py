@@ -33,7 +33,7 @@ class App:
 
     @property
     def releases(self) -> str:
-        return f"{MONOREPO}/releases?q={self.slug}-v"
+        return f"{MONOREPO}/releases?q={self.slug}"
 
 
 APPS = (

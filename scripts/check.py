@@ -189,7 +189,7 @@ def check_html() -> None:
         for href in (
             f"{MONOREPO}/tree/main/{slug}",
             f"{MONOREPO}/blob/main/{slug}/README.md",
-            f"{MONOREPO}/releases?q={slug}-v",
+            f"{MONOREPO}/releases?q={slug}",
         ):
             if href not in parser.links:
                 fail(f"port lacks monorepo link: {href}")

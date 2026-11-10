@@ -10,7 +10,7 @@ This repository is the no-build organization-root GitHub Pages site for Apollo T
 - `scripts/generate.py` owns `index.html` and every `previews/*.svg` file.
 - Run the generator after changing site content or preview data. Never hand-edit generated files.
 - Keep the 17 `app-<slug>` compatibility anchors and their nested dark/light anchors in `index.html`, one per app in `APPS`.
-- Every app lives in a top-level folder of the monorepo https://github.com/apollo-theme/apollo-theme. Port links point to `tree/main/<slug>`, `blob/main/<slug>/README.md`, and `releases?q=<slug>-v`. Links to `apollo-theme/<name>` may only name `apollo-theme`, `apollo-theme.github.io`, or `apollo-palette`; `scripts/check.py` rejects any other repository.
+- Every app lives in a top-level folder of the monorepo https://github.com/apollo-theme/apollo-theme. Port links point to `tree/main/<slug>`, `blob/main/<slug>/README.md`, and `releases?q=<slug>` (GitHub release search is word-based, so `<slug>-v` matches nothing). Links to `apollo-theme/<name>` may only name `apollo-theme`, `apollo-theme.github.io`, or `apollo-palette`; `scripts/check.py` rejects any other repository.
 - Publish exactly 34 preview SVGs, a dark and light pair for every app in `APPS`, because external READMEs embed them. Existing `previews/<slug>.svg` files remain the stable dark URLs; light companions use `previews/<slug>-light.svg`.
 - `palette/SOURCE.json` is a byte-for-byte copy of the canonical palette pin (apollo-palette repository and commit); `scripts/check.py` reads the expected palette hashes from it.
 - Every visual presented as an app interface must remain visibly labeled `SIMULATED PREVIEW`.

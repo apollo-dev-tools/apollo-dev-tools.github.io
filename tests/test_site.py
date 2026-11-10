@@ -163,7 +163,8 @@ class GeneratedSiteTests(unittest.TestCase):
             section = html.split(f'id="app-{slug}"', 1)[1].split("</section>", 1)[0]
             self.assertIn(f'href="{MONOREPO}/tree/main/{slug}"', section)
             self.assertIn(f'href="{MONOREPO}/blob/main/{slug}/README.md"', section)
-            self.assertIn(f'href="{MONOREPO}/releases?q={slug}-v"', section)
+            self.assertIn(f'href="{MONOREPO}/releases?q={slug}"', section)
+        self.assertNotIn("-v\"", html)
 
     def test_no_links_to_deleted_repositories(self) -> None:
         scanned = [
