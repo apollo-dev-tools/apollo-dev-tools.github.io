@@ -82,10 +82,6 @@ class PaletteContractTests(unittest.TestCase):
 
 EXPECTED_APPS = [
     ("sonicterm", "SonicTerm", "terminal"),
-    ("wezterm", "WezTerm", "terminal"),
-    ("iterm2", "iTerm2", "terminal"),
-    ("apple-terminal", "Apple Terminal", "terminal"),
-    ("alacritty", "Alacritty", "terminal"),
     ("windows-terminal", "Windows Terminal", "terminal"),
     ("firefox", "Firefox", "browser"),
     ("vscode", "VS Code", "editor"),
@@ -106,7 +102,7 @@ class GeneratedSiteTests(unittest.TestCase):
     def test_generated_site_has_exact_permanent_app_inventory(self) -> None:
         html = (ROOT / "index.html").read_text(encoding="utf-8")
         legacy_ids = [f'id="app-{slug}"' for slug in EXPECTED_SLUGS]
-        self.assertEqual(sum(html.count(app_id) for app_id in legacy_ids), 17)
+        self.assertEqual(sum(html.count(app_id) for app_id in legacy_ids), 13)
         self.assertFalse(any(
             f'id="app-{slug}"' not in html for slug in EXPECTED_SLUGS
         ))
@@ -135,16 +131,16 @@ class GeneratedSiteTests(unittest.TestCase):
             html.count(
                 "SIMULATED PREVIEW · illustrative Apollo Dark interface, not an application screenshot."
             ),
-            17,
+            13,
         )
         self.assertEqual(
             html.count(
                 "SIMULATED PREVIEW · illustrative Apollo Light interface, not an application screenshot."
             ),
-            17,
+            13,
         )
-        self.assertEqual(html.count(">Apollo Dark</span>"), 17)
-        self.assertEqual(html.count(">Apollo Light</span>"), 17)
+        self.assertEqual(html.count(">Apollo Dark</span>"), 13)
+        self.assertEqual(html.count(">Apollo Light</span>"), 13)
         self.assertIn("Apollo Dark and Apollo Light", html)
 
     def test_previews_are_safe_social_graphics_with_varied_layouts(self) -> None:
@@ -199,34 +195,7 @@ class GeneratedSiteTests(unittest.TestCase):
                 ("apollo main", "apollo-light main"),
                 ("$ python3 scripts/check.py", "$ python3 scripts/check.py"),
                 ("palette ........ exact", "palette ........ exact"),
-                ("previews ....... 17 / 17", "previews ....... 17 / 17"),
-                ("$ _", "$ _"),
-            ),
-            "wezterm": (
-                ("$ wezterm cli list", "$ wezterm cli list"),
-                ("WIN TAB PANE TITLE", "WIN TAB PANE TITLE"),
-                ("0   0   0    theme", "0   0   0    theme"),
-                (
-                    "return { color_scheme = 'Apollo' }",
-                    "return { color_scheme = 'Apollo Light' }",
-                ),
-            ),
-            "iterm2": (
-                ("$ git status --short", "$ git status --short"),
-                (" M assets/site.css", " M assets/site.css"),
-                ("?? previews/", "?? previews/"),
-                ("Profile: Apollo", "Profile: Apollo Light"),
-            ),
-            "apple-terminal": (
-                ("Last login: Thu 20:14", "Last login: Thu 20:14"),
-                ("apollo@flight-deck % sw_vers", "apollo@flight-deck % sw_vers"),
-                ("ProductName: macOS", "ProductName: macOS"),
-                ("BuildVersion: APOLLO", "BuildVersion: APOLLO"),
-            ),
-            "alacritty": (
-                ("$ hyperfine scripts/check.py", "$ hyperfine scripts/check.py"),
-                ("Time (mean ± σ): 84.2 ms", "Time (mean ± σ): 84.2 ms"),
-                ("Range: 81.8 … 89.1 ms", "Range: 81.8 … 89.1 ms"),
+                ("previews ....... 13 / 13", "previews ....... 13 / 13"),
                 ("$ _", "$ _"),
             ),
             "windows-terminal": (
@@ -289,7 +258,7 @@ class GeneratedSiteTests(unittest.TestCase):
             "rmux": (
                 ("● apollo-site", "● apollo-site"),
                 ("3 panes · 1 active", "3 panes · 1 active"),
-                ("34 previews verified", "34 previews verified"),
+                ("26 previews verified", "26 previews verified"),
                 (
                     "Dark + Light viewport pass complete",
                     "Dark + Light viewport pass complete",
@@ -351,7 +320,6 @@ class GeneratedSiteTests(unittest.TestCase):
             "Get-ApolloPort",
             "struct ApolloTheme",
             "apollo-theme.github.io",
-            "apollo@flight-deck",
             "PS C:\\apollo>",
             "● apollo-site",
         ):
@@ -369,15 +337,13 @@ class GeneratedSiteTests(unittest.TestCase):
 
         dark_palette = json.loads((ROOT / "palette" / "apollo.json").read_text())
         dark_colors = dark_palette["colors"]
-        wezterm = (ROOT / "previews" / "wezterm.svg").read_text()
+        sonicterm = (ROOT / "previews" / "sonicterm.svg").read_text()
         vim = (ROOT / "previews" / "vim.svg").read_text()
         firefox = (ROOT / "previews" / "firefox.svg").read_text()
-        self.assertIn(f'.canvas{{fill:{dark_colors["background"]}}}', wezterm)
-        self.assertIn(f'.body{{fill:{dark_colors["foreground"]};', wezterm)
-        self.assertIn("color_scheme = &#x27;Apollo&#x27;", wezterm)
+        self.assertIn(f'.canvas{{fill:{dark_colors["background"]}}}', sonicterm)
+        self.assertIn(f'.body{{fill:{dark_colors["foreground"]};', sonicterm)
         self.assertIn("g:colors_name = &#x27;apollo&#x27;", vim)
         self.assertIn(">Apollo Theme</text>", firefox)
-        self.assertNotIn("color_scheme = &#x27;Apollo Dark&#x27;", wezterm)
         self.assertNotIn("g:colors_name = &#x27;apollo-dark&#x27;", vim)
         self.assertNotIn(">Apollo Dark Theme</text>", firefox)
 
@@ -418,10 +384,11 @@ class GeneratedSiteTests(unittest.TestCase):
             self.assertNotIn("one night palette", svg)
         for filename in ("rmux.svg", "rmux-light.svg"):
             svg = (ROOT / "previews" / filename).read_text()
-            self.assertIn("34 previews verified", svg)
+            self.assertIn("26 previews verified", svg)
             self.assertIn("Dark + Light viewport pass complete", svg)
             self.assertNotIn("Viewport pass pending", svg)
             self.assertNotIn("17 previews verified", svg)
+            self.assertNotIn("34 previews verified", svg)
 
     def test_preview_styles_use_canonical_palette_roles(self) -> None:
         import importlib.util

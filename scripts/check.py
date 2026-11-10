@@ -20,10 +20,6 @@ EXPECTED_HASHES = {
 }
 EXPECTED_APPS = (
     ("sonicterm", "SonicTerm", "terminal"),
-    ("wezterm", "WezTerm", "terminal"),
-    ("iterm2", "iTerm2", "terminal"),
-    ("apple-terminal", "Apple Terminal", "terminal"),
-    ("alacritty", "Alacritty", "terminal"),
     ("windows-terminal", "Windows Terminal", "terminal"),
     ("firefox", "Firefox", "browser"),
     ("vscode", "VS Code", "editor"),
@@ -38,7 +34,7 @@ EXPECTED_APPS = (
     ("eza", "eza", "utility"),
 )
 EXPECTED_SLUGS = tuple(slug for slug, _, _ in EXPECTED_APPS)
-STALE_COPY = ("one night palette", "Viewport pass pending", "17 previews verified")
+STALE_COPY = ("one night palette", "Viewport pass pending", "17 previews verified", "34 previews verified")
 
 
 class SiteParser(HTMLParser):
@@ -161,8 +157,8 @@ def check_html() -> None:
         for slug, name, _ in EXPECTED_APPS
     ]
     expected_images = [item for pair in zip(expected_previews, expected_lights, strict=True) for item in pair]
-    if len(parser.images) != 34:
-        fail(f"expected 34 preview images, found {len(parser.images)}")
+    if len(parser.images) != 26:
+        fail(f"expected 26 preview images, found {len(parser.images)}")
     for (source, alt), image in zip(expected_images, parser.images, strict=True):
         if image.get("alt") != alt or image.get("width") != "1200" or image.get("height") != "630":
             fail(f"preview lacks appearance-specific alt or exact dimensions: {image}")
@@ -174,12 +170,12 @@ def check_html() -> None:
             label = f'aria-label="Link to {name} Apollo {appearance} appearance"'
             if label not in text:
                 fail(f"missing appearance-specific preview label: {label}")
-    if text.count(">Apollo Dark</span>") != 17 or text.count(">Apollo Light</span>") != 17:
-        fail("expected exactly 17 visible Apollo Dark and 17 Apollo Light labels")
-    if text.count("SIMULATED PREVIEW · illustrative Apollo Dark interface, not an application screenshot.") != 17:
-        fail("expected exactly 17 Apollo Dark descriptive captions")
-    if text.count("SIMULATED PREVIEW · illustrative Apollo Light interface, not an application screenshot.") != 17:
-        fail("expected exactly 17 Apollo Light descriptive captions")
+    if text.count(">Apollo Dark</span>") != 13 or text.count(">Apollo Light</span>") != 13:
+        fail("expected exactly 13 visible Apollo Dark and 13 Apollo Light labels")
+    if text.count("SIMULATED PREVIEW · illustrative Apollo Dark interface, not an application screenshot.") != 13:
+        fail("expected exactly 13 Apollo Dark descriptive captions")
+    if text.count("SIMULATED PREVIEW · illustrative Apollo Light interface, not an application screenshot.") != 13:
+        fail("expected exactly 13 Apollo Light descriptive captions")
     required_public_copy = (
         "<title>Apollo Dark + Apollo Light</title>",
         'content="Apollo Dark and Apollo Light ',
@@ -219,7 +215,7 @@ def check_svgs() -> None:
         for name in (f"{slug}.svg", f"{slug}-light.svg")
     )
     if [path.name for path in files] != expected_names:
-        fail("preview SVG set differs from the exact 34-file app inventory")
+        fail("preview SVG set differs from the exact 26-file app inventory")
     palettes = load_palettes()
     layouts: set[str] = set()
     for path in files:
@@ -284,24 +280,20 @@ def check_svgs() -> None:
         "Get-ApolloPort",
         "struct ApolloTheme",
         "apollo-theme.github.io",
-        "apollo@flight-deck",
         "PS C:\\apollo>",
         "● apollo-site",
     ):
         if preserved not in light_text:
             fail(f"light previews lost neutral identifier: {preserved}")
-    wezterm = (ROOT / "previews" / "wezterm.svg").read_text(encoding="utf-8")
     vim = (ROOT / "previews" / "vim.svg").read_text(encoding="utf-8")
     firefox = (ROOT / "previews" / "firefox.svg").read_text(encoding="utf-8")
-    if "color_scheme = &#x27;Apollo&#x27;" not in wezterm:
-        fail("dark WezTerm preview lost native Apollo identity")
     if "g:colors_name = &#x27;apollo&#x27;" not in vim:
         fail("dark Vim preview lost native apollo identity")
     if ">Apollo Theme</text>" not in firefox:
         fail("dark Firefox preview lost official Apollo Theme identity")
     if len(layouts) < 8:
         fail(f"previews need at least 8 meaningful layouts, found {len(layouts)}")
-    print(f"svg: 34 safe simulations across {len(layouts)} layouts with exact variant styles")
+    print(f"svg: 26 safe simulations across {len(layouts)} layouts with exact variant styles")
 
 
 def check_readme() -> None:

@@ -1,6 +1,6 @@
 # Apollo Theme website
 
-The organization-root GitHub Pages site for [Apollo Theme](https://github.com/apollo-theme/apollo-theme). It presents the canonical Apollo Dark and Apollo Light palettes across 17 permanent application ports through clearly labeled simulated interfaces. [Explore all ports](https://apollo-theme.github.io/#ports).
+The organization-root GitHub Pages site for [Apollo Theme](https://github.com/apollo-theme/apollo-theme). It presents the canonical Apollo Dark and Apollo Light palettes across 13 permanent application ports through clearly labeled simulated interfaces. [Explore all ports](https://apollo-theme.github.io/#ports).
 
 ![Apollo Dark for SonicTerm simulated preview](https://raw.githubusercontent.com/apollo-theme/apollo-theme.github.io/main/previews/sonicterm.svg)
 
@@ -17,7 +17,7 @@ This is a no-build static site. Browsers receive committed HTML, CSS, JSON, and 
 - `scripts/check.py` — complete local and CI acceptance check
 - `tests/test_site.py` — executable repository contracts
 - `assets/site.css` — responsive, accessible presentation that follows the OS appearance
-- `previews/` — exactly 34 app-specific, social-preview-sized SVG simulations: stable dark URLs plus `-light.svg` companions
+- `previews/` — exactly 26 app-specific, social-preview-sized SVG simulations: stable dark URLs plus `-light.svg` companions
 
 ## Develop
 
