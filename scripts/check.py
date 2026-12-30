@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import unquote_to_bytes, urlparse
+from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_PIN = ROOT / "palette" / "SOURCE.json"
@@ -36,8 +36,8 @@ EXPECTED_APPS = (
     ("eza", "eza", "utility"),
 )
 EXPECTED_SLUGS = tuple(slug for slug, _, _ in EXPECTED_APPS)
-MONOREPO = "https://github.com/apollo-theme/apollo-theme"
-ALLOWED_REPOSITORIES = frozenset({"apollo-theme", "apollo-theme.github.io", "apollo-palette"})
+MONOREPO = "https://github.com/apollo-dev-tools/apollo-theme"
+ALLOWED_REPOSITORIES = frozenset({"apollo-theme", "apollo-dev-tools.github.io", "apollo-palette"})
 ORG_REPOSITORY_PATTERN = re.compile(r"(?:github\.com|raw\.githubusercontent\.com)/apollo-theme/([\w.-]+)")
 STALE_COPY = ("one night palette", "Viewport pass pending", "17 previews verified", "26 previews verified")
 
@@ -119,18 +119,11 @@ def check_palette(source: Path = SOURCE_PIN) -> None:
         print(f"palette: {filename} exact sha256 {digest}; checked contrast pairs >= 4.5:1")
 
 
-def decode_favicon(href: str) -> ET.Element:
-    prefix = "data:image/svg+xml,"
-    if not href.startswith(prefix) or re.search(r"\s", href):
-        fail("site must contain a percent-encoded SVG favicon without whitespace")
-    try:
-        payload = unquote_to_bytes(href[len(prefix):]).decode("utf-8")
-        root = ET.fromstring(payload)
-    except (UnicodeDecodeError, ET.ParseError) as error:
-        fail(f"favicon must decode to valid UTF-8 SVG: {error}")
-    if root.tag != "{http://www.w3.org/2000/svg}svg" or root.get("viewBox") != "0 0 64 64":
-        fail("favicon must use an SVG root with the expected viewBox")
-    return root
+def check_logo() -> None:
+    root = ET.parse(ROOT / "assets" / "logo.svg").getroot()
+    if root.tag != "{http://www.w3.org/2000/svg}svg" or root.get("viewBox") != "100 100 824 824":
+        fail("logo must use an SVG root with the expected viewBox")
+    print("logo: SVG root and viewBox verified")
 
 
 def check_html() -> None:
@@ -169,9 +162,12 @@ def check_html() -> None:
         for slug, name, _ in EXPECTED_APPS
     ]
     expected_images = [item for pair in zip(expected_previews, expected_lights, strict=True) for item in pair]
-    if len(parser.images) != 2 * len(EXPECTED_APPS):
-        fail(f"expected {2 * len(EXPECTED_APPS)} preview images, found {len(parser.images)}")
-    for (source, alt), image in zip(expected_images, parser.images, strict=True):
+    logo, *previews = parser.images
+    if logo.get("src") != "assets/logo.svg" or logo.get("alt") != "":
+        fail(f"header must start with the decorative Apollo logo: {logo}")
+    if len(previews) != 2 * len(EXPECTED_APPS):
+        fail(f"expected {2 * len(EXPECTED_APPS)} preview images, found {len(previews)}")
+    for (source, alt), image in zip(expected_images, previews, strict=True):
         if image.get("alt") != alt or image.get("width") != "1200" or image.get("height") != "630":
             fail(f"preview lacks appearance-specific alt or exact dimensions: {image}")
         found = str(image.get("src", ""))
@@ -217,16 +213,8 @@ def check_html() -> None:
             fail(f"stale public copy in index.html: {stale}")
     if re.search(r"<(script|iframe)\b", text, re.I):
         fail("site must not require scripts or iframes")
-    favicon = re.search(r'<link rel="icon" href="([^"]+)">', text)
-    if not favicon:
-        fail("site must contain an SVG favicon")
-    favicon_root = decode_favicon(favicon.group(1))
-    colors = json.loads((ROOT / "palette" / "apollo.json").read_text(encoding="utf-8"))["colors"]
-    children = list(favicon_root)
-    if len(children) != 2 or children[0].tag != "{http://www.w3.org/2000/svg}rect" or children[1].tag != "{http://www.w3.org/2000/svg}path":
-        fail("favicon must contain the Apollo canvas and mark")
-    if children[0].get("fill") != colors["background"] or children[1].get("fill") != colors["accent"]:
-        fail("favicon colors must match canonical background and accent roles")
+    if '<link rel="icon" type="image/svg+xml" href="assets/logo.svg">' not in text:
+        fail("site must use the Apollo logo as its favicon")
     print("html: semantic inventory, fragments, links, images, and favicon verified")
 
 
@@ -292,7 +280,7 @@ def check_svgs() -> None:
     for corrupted in (
         "Get-Apollo LightPort",
         "struct Apollo LightTheme",
-        "apollo-light-theme.github.io",
+        "apollo-light-dev-tools.github.io",
         "apollo-light@flight-deck",
         "PS C:\\apollo-light>",
         "● apollo-light-site",
@@ -302,7 +290,7 @@ def check_svgs() -> None:
     for preserved in (
         "Get-ApolloPort",
         "struct ApolloTheme",
-        "apollo-theme.github.io",
+        "apollo-dev-tools.github.io",
         "apollo@flight-deck",
         "PS C:\\apollo>",
         "● apollo-site",
@@ -326,10 +314,10 @@ def check_svgs() -> None:
 def check_readme() -> None:
     text = (ROOT / "README.md").read_text(encoding="utf-8")
     required = (
-        "![Apollo Dark for SonicTerm simulated preview](https://raw.githubusercontent.com/apollo-theme/apollo-theme.github.io/main/previews/sonicterm.svg)",
-        "![Apollo Light for SonicTerm simulated preview](https://raw.githubusercontent.com/apollo-theme/apollo-theme.github.io/main/previews/sonicterm-light.svg)",
+        "![Apollo Dark for SonicTerm simulated preview](https://raw.githubusercontent.com/apollo-dev-tools/apollo-dev-tools.github.io/main/previews/sonicterm.svg)",
+        "![Apollo Light for SonicTerm simulated preview](https://raw.githubusercontent.com/apollo-dev-tools/apollo-dev-tools.github.io/main/previews/sonicterm-light.svg)",
         "Unsuffixed Apollo names and preview filenames remain the stable Apollo Dark compatibility surfaces",
-        "https://apollo-theme.github.io/#ports",
+        "https://apollo-dev-tools.github.io/#ports",
     )
     for value in required:
         if value not in text:
@@ -368,7 +356,7 @@ def run_tests() -> None:
 
 
 def main() -> int:
-    checks = (check_palette, check_html, check_svgs, check_readme, check_repository_links, check_generated, run_tests)
+    checks = (check_palette, check_logo, check_html, check_svgs, check_readme, check_repository_links, check_generated, run_tests)
     try:
         for check in checks:
             check()

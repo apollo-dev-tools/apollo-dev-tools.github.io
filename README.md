@@ -1,12 +1,14 @@
+<img src="assets/logo.svg" alt="Apollo logo: a black A on a yellow rounded square" width="96" height="96">
+
 # Apollo Theme website
 
-The organization-root GitHub Pages site for [Apollo Theme](https://github.com/apollo-theme/apollo-theme). It presents the canonical Apollo Dark and Apollo Light palettes across 17 permanent application ports through clearly labeled simulated interfaces. [Explore all ports](https://apollo-theme.github.io/#ports).
+The organization-root GitHub Pages site for [Apollo Theme](https://github.com/apollo-dev-tools/apollo-theme). It presents the canonical Apollo Dark and Apollo Light palettes across 17 permanent application ports through clearly labeled simulated interfaces. [Explore all ports](https://apollo-dev-tools.github.io/#ports).
 
-Every port lives in its own top-level folder of the [apollo-theme](https://github.com/apollo-theme/apollo-theme) repository; each port section links to that folder, its README, and its `<slug>-vX.Y.Z` releases. The canonical palettes and the reasoning behind every color live in [apollo-palette](https://github.com/apollo-theme/apollo-palette).
+Every port lives in its own top-level folder of the [apollo-theme](https://github.com/apollo-dev-tools/apollo-theme) repository; each port section links to that folder, its README, and its `<slug>-vX.Y.Z` releases. The canonical palettes and the reasoning behind every color live in [apollo-palette](https://github.com/apollo-dev-tools/apollo-palette).
 
-![Apollo Dark for SonicTerm simulated preview](https://raw.githubusercontent.com/apollo-theme/apollo-theme.github.io/main/previews/sonicterm.svg)
+![Apollo Dark for SonicTerm simulated preview](https://raw.githubusercontent.com/apollo-dev-tools/apollo-dev-tools.github.io/main/previews/sonicterm.svg)
 
-![Apollo Light for SonicTerm simulated preview](https://raw.githubusercontent.com/apollo-theme/apollo-theme.github.io/main/previews/sonicterm-light.svg)
+![Apollo Light for SonicTerm simulated preview](https://raw.githubusercontent.com/apollo-dev-tools/apollo-dev-tools.github.io/main/previews/sonicterm-light.svg)
 
 Unsuffixed Apollo names and preview filenames remain the stable Apollo Dark compatibility surfaces: native integrations continue to use established names such as `Apollo`, `apollo`, and Firefox’s `Apollo Theme`, while public appearance labels distinguish Apollo Dark from Apollo Light.
 
@@ -14,10 +16,11 @@ Unsuffixed Apollo names and preview filenames remain the stable Apollo Dark comp
 
 This is a no-build static site. Browsers receive committed HTML, CSS, JSON, and SVG files with no external runtime dependencies or required JavaScript.
 
-- `palette/apollo.json` and `palette/apollo-light.json` — exact copies of the two canonical palettes from [apollo-palette](https://github.com/apollo-theme/apollo-palette)
+- `palette/apollo.json` and `palette/apollo-light.json` — exact copies of the two canonical palettes from [apollo-palette](https://github.com/apollo-dev-tools/apollo-palette)
 - `scripts/generate.py` — deterministic owner of `index.html` and `previews/*.svg`
 - `scripts/check.py` — complete local and CI acceptance check
 - `tests/test_site.py` — executable repository contracts
+- `assets/logo.svg` — the Apollo logo, cropped from the [Apollo app](https://github.com/ForYouzi/apollo-app) icon; the site icon, the header, and the READMEs of all three repositories use it
 - `assets/site.css` — responsive, accessible presentation that follows the OS appearance
 - `palette/SOURCE.json` — byte copy of the canonical palette pin (apollo-palette repository, commit, and sha256 values) that `scripts/check.py` enforces
 - `previews/` — exactly 34 app-specific, social-preview-sized SVG simulations, a pair for each of the 17 apps: stable dark URLs plus `-light.svg` companions
@@ -52,7 +55,7 @@ Every interface image is a design simulation, not a screenshot. The visible `SIM
 
 ## Palette lineage
 
-Apollo is derived from Gruvbox Dark Hard through SonicTerm’s modified near-black variant; Apollo Light is an accessibility-hardened Gruvbox Light Hard variant. Their canonical lineage metadata is carried in `palette/apollo.json` and `palette/apollo-light.json`; [apollo-palette](https://github.com/apollo-theme/apollo-palette) explains why each color was chosen.
+Apollo is derived from Gruvbox Dark Hard through SonicTerm’s modified near-black variant; Apollo Light is an accessibility-hardened Gruvbox Light Hard variant. Their canonical lineage metadata is carried in `palette/apollo.json` and `palette/apollo-light.json`; [apollo-palette](https://github.com/apollo-dev-tools/apollo-palette) explains why each color was chosen.
 
 ## License
 
