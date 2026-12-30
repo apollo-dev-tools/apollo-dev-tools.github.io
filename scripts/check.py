@@ -37,7 +37,7 @@ EXPECTED_APPS = (
 )
 EXPECTED_SLUGS = tuple(slug for slug, _, _ in EXPECTED_APPS)
 MONOREPO = "https://github.com/apollo-dev-tools/apollo-theme"
-ALLOWED_REPOSITORIES = frozenset({"apollo-theme", "apollo-dev-tools.github.io", "apollo-palette"})
+ALLOWED_REPOSITORIES = frozenset({"apollo-theme", "apollo-dev-tools.github.io", "apollo-palette", "apollo-app"})
 ORG_REPOSITORY_PATTERN = re.compile(r"(?:github\.com|raw\.githubusercontent\.com)/apollo-dev-tools/([\w.-]+)")
 OLD_ORG_PATTERN = re.compile(r"(?:github|githubusercontent)\.com/apollo-theme\b|apollo-theme\.github\.io")
 STALE_COPY = ("one night palette", "Viewport pass pending", "17 previews verified", "26 previews verified")

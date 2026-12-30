@@ -100,7 +100,7 @@ EXPECTED_APPS = [
 ]
 EXPECTED_SLUGS = [slug for slug, _, _ in EXPECTED_APPS]
 MONOREPO = "https://github.com/apollo-dev-tools/apollo-theme"
-ALLOWED_REPOSITORIES = {"apollo-theme", "apollo-dev-tools.github.io", "apollo-palette"}
+ALLOWED_REPOSITORIES = {"apollo-theme", "apollo-dev-tools.github.io", "apollo-palette", "apollo-app"}
 ORG_REPOSITORY_PATTERN = re.compile(
     r"(?:github\.com|raw\.githubusercontent\.com)/apollo-dev-tools/([\w.-]+)"
 )
