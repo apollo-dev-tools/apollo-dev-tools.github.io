@@ -20,7 +20,7 @@ This is a no-build static site. Browsers receive committed HTML, CSS, JSON, and 
 - `scripts/generate.py` — deterministic owner of `index.html` and `previews/*.svg`
 - `scripts/check.py` — complete local and CI acceptance check
 - `tests/test_site.py` — executable repository contracts
-- `assets/logo.svg` — the Apollo logo, cropped from the [Apollo app](https://github.com/ForYouzi/apollo-app) icon; the site icon, the header, and the READMEs of all three repositories use it
+- `assets/logo.svg` — the Apollo logo, cropped from the [Apollo app](https://github.com/apollo-dev-tools/apollo-app) icon; the site icon, the header, and the READMEs of this repository, apollo-theme, and apollo-palette use it
 - `assets/site.css` — responsive, accessible presentation that follows the OS appearance
 - `palette/SOURCE.json` — byte copy of the canonical palette pin (apollo-palette repository, commit, and sha256 values) that `scripts/check.py` enforces
 - `previews/` — exactly 34 app-specific, social-preview-sized SVG simulations, a pair for each of the 17 apps: stable dark URLs plus `-light.svg` companions

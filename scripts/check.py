@@ -37,8 +37,9 @@ EXPECTED_APPS = (
 )
 EXPECTED_SLUGS = tuple(slug for slug, _, _ in EXPECTED_APPS)
 MONOREPO = "https://github.com/apollo-dev-tools/apollo-theme"
-ALLOWED_REPOSITORIES = frozenset({"apollo-theme", "apollo-dev-tools.github.io", "apollo-palette"})
-ORG_REPOSITORY_PATTERN = re.compile(r"(?:github\.com|raw\.githubusercontent\.com)/apollo-theme/([\w.-]+)")
+ALLOWED_REPOSITORIES = frozenset({"apollo-theme", "apollo-dev-tools.github.io", "apollo-palette", "apollo-app"})
+ORG_REPOSITORY_PATTERN = re.compile(r"(?:github\.com|raw\.githubusercontent\.com)/apollo-dev-tools/([\w.-]+)")
+OLD_ORG_PATTERN = re.compile(r"(?:github|githubusercontent)\.com/apollo-theme\b|apollo-theme\.github\.io")
 STALE_COPY = ("one night palette", "Viewport pass pending", "17 previews verified", "26 previews verified")
 
 
@@ -328,16 +329,22 @@ def check_readme() -> None:
     print("readme: paired appearances, compatibility, and direct ports link verified")
 
 
+def check_repository_link_text(text: str, name: str) -> None:
+    if OLD_ORG_PATTERN.search(text):
+        fail(f"link to the old apollo-theme organization in {name}")
+    for repository in ORG_REPOSITORY_PATTERN.findall(text):
+        if repository.rstrip(".") not in ALLOWED_REPOSITORIES:
+            fail(f"link to deleted repository {repository} in {name}")
+
+
 def check_repository_links() -> None:
     scanned = [
-        ROOT / "index.html", ROOT / "README.md", ROOT / "CLAUDE.md",
+        ROOT / "index.html", ROOT / "README.md", ROOT / "CLAUDE.md", SOURCE_PIN,
         *sorted((ROOT / "previews").glob("*.svg")),
         *sorted((ROOT / "scripts").glob("*.py")),
     ]
     for path in scanned:
-        for name in ORG_REPOSITORY_PATTERN.findall(path.read_text(encoding="utf-8")):
-            if name.rstrip(".") not in ALLOWED_REPOSITORIES:
-                fail(f"link to deleted repository {name} in {path.relative_to(ROOT)}")
+        check_repository_link_text(path.read_text(encoding="utf-8"), str(path.relative_to(ROOT)))
     print(f"links: {len(scanned)} files reference only {sorted(ALLOWED_REPOSITORIES)}")
 
 
