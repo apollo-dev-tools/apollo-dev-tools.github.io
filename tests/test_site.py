@@ -168,11 +168,11 @@ class GeneratedSiteTests(unittest.TestCase):
 
     def test_no_links_to_deleted_repositories(self) -> None:
         scanned = [
-            ROOT / "index.html", ROOT / "README.md", ROOT / "CLAUDE.md",
+            ROOT / "index.html", ROOT / "README.md", ROOT / "CLAUDE.md", ROOT / "palette" / "SOURCE.json",
             *sorted((ROOT / "previews").glob("*.svg")),
             *sorted((ROOT / "scripts").glob("*.py")),
         ]
-        self.assertEqual(len(scanned), 3 + 34 + 2)
+        self.assertEqual(len(scanned), 4 + 34 + 2)
         names: set[str] = set()
         for path in scanned:
             text = path.read_text(encoding="utf-8")
@@ -180,6 +180,18 @@ class GeneratedSiteTests(unittest.TestCase):
             names.update(name.rstrip(".") for name in ORG_REPOSITORY_PATTERN.findall(text))
         self.assertLessEqual(names, ALLOWED_REPOSITORIES)
         self.assertIn("apollo-palette", names)
+
+    def test_link_check_rejects_deleted_repositories_and_the_old_organization(self) -> None:
+        module = load_check_module()
+        module.check_repository_link_text("https://github.com/apollo-dev-tools/apollo-palette.", "ok")
+        for dead in (
+            "https://github.com/apollo-dev-tools/bat-apollo-theme",
+            "https://github.com/apollo-" + "theme/apollo-palette",
+            "https://raw.githubusercontent.com/apollo-" + "theme/apollo-theme/main/x.svg",
+            "https://apollo-" + "theme.github.io/",
+        ):
+            with self.subTest(dead=dead), self.assertRaises(AssertionError):
+                module.check_repository_link_text(dead, "dead")
 
     def test_hash_reads_source_pin(self) -> None:
         import tempfile
