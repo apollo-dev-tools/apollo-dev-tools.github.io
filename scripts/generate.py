@@ -6,12 +6,11 @@ import html
 import sys
 from dataclasses import dataclass, replace
 from pathlib import Path
-from urllib.parse import quote
 import json
 
 ROOT = Path(__file__).resolve().parents[1]
-MONOREPO = "https://github.com/apollo-theme/apollo-theme"
-PALETTE_REPO = "https://github.com/apollo-theme/apollo-palette"
+MONOREPO = "https://github.com/apollo-dev-tools/apollo-theme"
+PALETTE_REPO = "https://github.com/apollo-dev-tools/apollo-palette"
 
 
 @dataclass(frozen=True)
@@ -43,7 +42,7 @@ APPS = (
     App("apple-terminal", "Apple Terminal", "terminal", "native-shell", "The native terminal reduced to the essential readout.", ("Last login: Thu 20:14", "apollo@flight-deck % sw_vers", "ProductName: macOS", "BuildVersion: APOLLO")),
     App("alacritty", "Alacritty", "terminal", "native-shell", "GPU-accelerated output without competing chrome.", ("$ hyperfine scripts/check.py", "Time (mean ± σ): 84.2 ms", "Range: 81.8 … 89.1 ms", "$ _")),
     App("windows-terminal", "Windows Terminal", "terminal", "tabbed-shell", "PowerShell tabs, search, and command feedback.", ("PS C:\\apollo> Get-ChildItem", "d---- previews", "d---- scripts", "-a--- index.html")),
-    App("firefox", "Firefox", "browser", "browser-chrome", "Browser chrome and web surfaces carry the same semantic signal.", ("apollo-theme.github.io", "General", "Extensions & Themes", "Enable Apollo")),
+    App("firefox", "Firefox", "browser", "browser-chrome", "Browser chrome and web surfaces carry the same semantic signal.", ("apollo-dev-tools.github.io", "General", "Extensions & Themes", "Enable Apollo")),
     App("vscode", "VS Code", "editor", "code-workbench", "Explorer, source, diagnostics, and status in balance.", ("def render_preview(app):", "    palette = load_palette()", "    return SVG.format(", "        accent='#fabd2f')")),
     App("visual-studio", "Visual Studio", "editor", "ide-inspector", "A dense IDE surface with legible hierarchy.", ("public sealed class ThemeService", "public string Accent => '#fabd2f';", "public bool IsDark => true;", "Build succeeded. 0 warnings")),
     App("vim", "Vim", "editor", "modal-source", "Modal state stays unmistakable.", ("set background=dark", "hi Normal guifg=#cfbc97", "let g:colors_name = 'apollo'", ":set cursorline")),
@@ -277,13 +276,6 @@ def render_index() -> str:
     light_palette = load_light_palette()
     colors = palette["colors"]
     light_colors = light_palette["colors"]
-    favicon = quote(
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
-        f'<rect width="64" height="64" fill="{colors["background"]}"/>'
-        f'<path d="M16 48 30 14h6l14 34h-8l-3-8H27l-3 8Zm14-15h6l-3-9Z" fill="{colors["accent"]}"/>'
-        '</svg>',
-        safe="",
-    )
     palette_articles = "".join((
         render_palette_article("palette-dark", "apollo.json", palette, "Apollo Dark"),
         render_palette_article("palette-light", "apollo-light.json", light_palette, "Apollo Light"),
@@ -291,8 +283,8 @@ def render_index() -> str:
     ports = "".join(render_app_section(app, index) for index, app in enumerate(APPS, 1))
     app_nav = "".join(f'<a href="#app-{app.slug}">{esc(app.name)}</a>' for app in APPS)
     return f'''<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><meta name="theme-color" content="{colors["background"]}" media="(prefers-color-scheme: dark)"><meta name="theme-color" content="{light_colors["background"]}" media="(prefers-color-scheme: light)"><meta name="description" content="Apollo Dark and Apollo Light carry accessible Gruvbox palettes into {len(APPS)} terminals, editors, browsers, and shell tools."><title>Apollo Dark + Apollo Light</title><link rel="icon" href="data:image/svg+xml,{favicon}"><link rel="stylesheet" href="assets/site.css"></head>
-<body><a class="skip-link" href="#main">Skip to main content</a><header class="site-header"><a class="wordmark" href="#top" aria-label="Apollo Theme home"><span aria-hidden="true">A/</span> APOLLO</a><nav aria-label="Primary"><a href="#palette">Palettes</a><a href="#ports">{len(APPS)} ports</a><a href="{MONOREPO}">Source</a></nav></header>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><meta name="theme-color" content="{colors["background"]}" media="(prefers-color-scheme: dark)"><meta name="theme-color" content="{light_colors["background"]}" media="(prefers-color-scheme: light)"><meta name="description" content="Apollo Dark and Apollo Light carry accessible Gruvbox palettes into {len(APPS)} terminals, editors, browsers, and shell tools."><title>Apollo Dark + Apollo Light</title><link rel="icon" type="image/svg+xml" href="assets/logo.svg"><link rel="stylesheet" href="assets/site.css"></head>
+<body><a class="skip-link" href="#main">Skip to main content</a><header class="site-header"><a class="wordmark" href="#top" aria-label="Apollo Theme home"><img class="logo" src="assets/logo.svg" alt="" width="28" height="28"> APOLLO</a><nav aria-label="Primary"><a href="#palette">Palettes</a><a href="#ports">{len(APPS)} ports</a><a href="{MONOREPO}">Source</a></nav></header>
 <main id="main" tabindex="-1"><section class="hero" id="top" aria-labelledby="hero-title"><p class="eyebrow">GRUVBOX COLOR SYSTEM · DARK + LIGHT · HIGH-CONTRAST</p><h1 id="hero-title">Apollo Dark + Apollo Light.<br>Every instrument.</h1><p class="thesis">Apollo Dark and Apollo Light carry one semantic signal across the interfaces where work happens—without losing state, syntax, or focus between night and day.</p><div class="hero-actions"><a class="primary-action" href="#palette">Read both signals</a><a href="{MONOREPO}">Source repository</a></div></section>
 <section class="signal-path" aria-label="Apollo signal path"><div class="signal-line"><span class="signal-node live"></span><span class="signal-node"></span><span class="signal-node"></span><span class="signal-node"></span></div><ol><li><strong>01 / SOURCE</strong><span>two palettes</span></li><li><strong>02 / MAP</strong><span>semantic roles</span></li><li><strong>03 / PORT</strong><span>{len(APPS)} apps · 1 repository</span></li><li><strong>04 / RUN</strong><span>dark + light</span></li></ol></section>
 <section class="palette-section" id="palette" aria-labelledby="palette-title"><div class="section-heading"><p class="eyebrow">TWO SOURCES OF TRUTH / SCHEMA 1</p><h2 id="palette-title">Color telemetry</h2><p>Compare the canonical <a href="#palette-dark">Apollo Dark</a> and <a href="#palette-light">Apollo Light</a> tables. Restricted ANSI colors never carry body text. <a href="{PALETTE_REPO}">Why these colors →</a></p></div><div class="palette-pair">{palette_articles}</div></section>

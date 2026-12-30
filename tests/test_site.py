@@ -8,7 +8,6 @@ import xml.etree.ElementTree as ET
 import sys
 from html import unescape
 from pathlib import Path
-from urllib.parse import unquote_to_bytes
 
 ROOT = Path(__file__).resolve().parents[1]
 EXPECTED_SHA256 = "550f8c36cf4ef6ac99551541d1fe9554f77d563fa1e7c129a6a82583321d61ef"
@@ -100,11 +99,12 @@ EXPECTED_APPS = [
     ("eza", "eza", "utility"),
 ]
 EXPECTED_SLUGS = [slug for slug, _, _ in EXPECTED_APPS]
-MONOREPO = "https://github.com/apollo-theme/apollo-theme"
-ALLOWED_REPOSITORIES = {"apollo-theme", "apollo-theme.github.io", "apollo-palette"}
+MONOREPO = "https://github.com/apollo-dev-tools/apollo-theme"
+ALLOWED_REPOSITORIES = {"apollo-theme", "apollo-dev-tools.github.io", "apollo-palette"}
 ORG_REPOSITORY_PATTERN = re.compile(
-    r"(?:github\.com|raw\.githubusercontent\.com)/apollo-theme/([\w.-]+)"
+    r"(?:github\.com|raw\.githubusercontent\.com)/apollo-dev-tools/([\w.-]+)"
 )
+OLD_ORG_PATTERN = re.compile(r"(?:github|githubusercontent)\.com/apollo-theme\b|apollo-theme\.github\.io")
 
 
 def load_generate_module(name: str):
@@ -153,7 +153,7 @@ class GeneratedSiteTests(unittest.TestCase):
         self.assertIn(f"{count} PERMANENT TARGETS / {2 * count} VIEWS", html)
         self.assertIn(f"<span>{count} apps · 1 repository</span>", html)
         self.assertNotIn("repositories</span>", html)
-        self.assertIn('href="https://github.com/apollo-theme/apollo-palette">Why these colors →</a>', html)
+        self.assertIn('href="https://github.com/apollo-dev-tools/apollo-palette">Why these colors →</a>', html)
 
     def test_all_apps_listed_with_monorepo_links(self) -> None:
         html = (ROOT / "index.html").read_text(encoding="utf-8")
@@ -175,10 +175,9 @@ class GeneratedSiteTests(unittest.TestCase):
         self.assertEqual(len(scanned), 3 + 34 + 2)
         names: set[str] = set()
         for path in scanned:
-            names.update(
-                name.rstrip(".")
-                for name in ORG_REPOSITORY_PATTERN.findall(path.read_text(encoding="utf-8"))
-            )
+            text = path.read_text(encoding="utf-8")
+            self.assertNotRegex(text, OLD_ORG_PATTERN, path.name)
+            names.update(name.rstrip(".") for name in ORG_REPOSITORY_PATTERN.findall(text))
         self.assertLessEqual(names, ALLOWED_REPOSITORIES)
         self.assertIn("apollo-palette", names)
 
@@ -317,7 +316,7 @@ class GeneratedSiteTests(unittest.TestCase):
                 ("-a--- index.html", "-a--- index.html"),
             ),
             "firefox": (
-                ("apollo-theme.github.io", "apollo-theme.github.io"),
+                ("apollo-dev-tools.github.io", "apollo-dev-tools.github.io"),
                 ("General", "General"),
                 ("Extensions & Themes", "Extensions & Themes"),
                 ("Enable Apollo", "Enable Apollo Light"),
@@ -421,7 +420,7 @@ class GeneratedSiteTests(unittest.TestCase):
         for corrupted in (
             "Get-Apollo LightPort",
             "struct Apollo LightTheme",
-            "apollo-light-theme.github.io",
+            "apollo-light-dev-tools.github.io",
             "apollo-light@flight-deck",
             "PS C:\\apollo-light>",
             "● apollo-light-site",
@@ -431,7 +430,7 @@ class GeneratedSiteTests(unittest.TestCase):
         for preserved in (
             "Get-ApolloPort",
             "struct ApolloTheme",
-            "apollo-theme.github.io",
+            "apollo-dev-tools.github.io",
             "apollo@flight-deck",
             "PS C:\\apollo>",
             "● apollo-site",
@@ -543,18 +542,18 @@ class GeneratedSiteTests(unittest.TestCase):
     def test_readme_presents_paired_previews_and_dark_compatibility(self) -> None:
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn(
-            "![Apollo Dark for SonicTerm simulated preview](https://raw.githubusercontent.com/apollo-theme/apollo-theme.github.io/main/previews/sonicterm.svg)",
+            "![Apollo Dark for SonicTerm simulated preview](https://raw.githubusercontent.com/apollo-dev-tools/apollo-dev-tools.github.io/main/previews/sonicterm.svg)",
             readme,
         )
         self.assertIn(
-            "![Apollo Light for SonicTerm simulated preview](https://raw.githubusercontent.com/apollo-theme/apollo-theme.github.io/main/previews/sonicterm-light.svg)",
+            "![Apollo Light for SonicTerm simulated preview](https://raw.githubusercontent.com/apollo-dev-tools/apollo-dev-tools.github.io/main/previews/sonicterm-light.svg)",
             readme,
         )
         self.assertIn(
             "Unsuffixed Apollo names and preview filenames remain the stable Apollo Dark compatibility surfaces",
             readme,
         )
-        self.assertIn("https://apollo-theme.github.io/#ports", readme)
+        self.assertIn("https://apollo-dev-tools.github.io/#ports", readme)
 
     def test_site_contains_required_content_links_and_accessibility_hooks(self) -> None:
         html = (ROOT / "index.html").read_text(encoding="utf-8")
@@ -572,21 +571,11 @@ class GeneratedSiteTests(unittest.TestCase):
         self.assertIn("Gruvbox", html)
         self.assertIn("SonicTerm", html)
         self.assertIn('rel="license"', html)
-        favicon = re.search(r'<link rel="icon" href="([^"]+)">', html)
-        self.assertIsNotNone(favicon)
-        assert favicon is not None
-        href = favicon.group(1)
-        prefix = "data:image/svg+xml,"
-        self.assertTrue(href.startswith(prefix))
-        self.assertIsNone(re.search(r"\s", href))
-        favicon_root = ET.fromstring(unquote_to_bytes(href[len(prefix):]).decode("utf-8"))
-        self.assertEqual(favicon_root.tag, "{http://www.w3.org/2000/svg}svg")
-        self.assertEqual(favicon_root.get("viewBox"), "0 0 64 64")
-        palette = json.loads((ROOT / "palette" / "apollo.json").read_text())
-        children = list(favicon_root)
-        self.assertEqual([child.tag for child in children], ["{http://www.w3.org/2000/svg}rect", "{http://www.w3.org/2000/svg}path"])
-        self.assertEqual(children[0].get("fill"), palette["colors"]["background"])
-        self.assertEqual(children[1].get("fill"), palette["colors"]["accent"])
+        self.assertIn('<link rel="icon" type="image/svg+xml" href="assets/logo.svg">', html)
+        self.assertIn('<img class="logo" src="assets/logo.svg" alt="" width="28" height="28"> APOLLO</a>', html)
+        logo = ET.parse(ROOT / "assets" / "logo.svg").getroot()
+        self.assertEqual(logo.tag, "{http://www.w3.org/2000/svg}svg")
+        self.assertEqual(logo.get("viewBox"), "100 100 824 824")
         self.assertNotIn("analytics", html.lower())
         self.assertNotIn("<script", html.lower())
 
@@ -663,7 +652,7 @@ class RepositoryContractTests(unittest.TestCase):
     def test_required_repository_files_and_pinned_ci_exist(self) -> None:
         required = (
             ".nojekyll", "LICENSE", "CLAUDE.md", "README.md", "index.html",
-            "assets/site.css", "palette/apollo.json", "palette/apollo-light.json", "palette/SOURCE.json", "scripts/generate.py",
+            "assets/site.css", "assets/logo.svg", "palette/apollo.json", "palette/apollo-light.json", "palette/SOURCE.json", "scripts/generate.py",
             "scripts/check.py", ".github/workflows/pages.yml",
         )
         for relative in required:
@@ -691,7 +680,7 @@ class RepositoryContractTests(unittest.TestCase):
         self.assertIn(f"exactly {previews} app-specific", readme)
         for text in (claude, readme):
             self.assertIn(MONOREPO, text)
-            self.assertIn("https://github.com/apollo-theme/apollo-palette", text)
+            self.assertIn("https://github.com/apollo-dev-tools/apollo-palette", text)
             self.assertNotIn("listed", text)
             self.assertNotIn("organization profile", text.lower())
             self.assertNotIn("13 ", text)

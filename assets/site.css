@@ -111,8 +111,8 @@ img {
   text-decoration: none;
 }
 
-.wordmark span {
-  color: var(--accent);
+.wordmark .logo {
+  flex: none;
 }
 
 .site-header nav,
